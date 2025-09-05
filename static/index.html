@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VLSI Image Search</title>
+  <style>
+    body{font-family:Arial, sans-serif;margin:0;background:#fff;color:#111}
+    header{padding:28px 16px;text-align:center}
+    .bar{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}
+    input[type="text"]{width:min(720px,90vw);padding:12px 14px;border:1px solid #ddd;border-radius:8px;font-size:16px}
+    select,button{padding:12px;border-radius:8px;border:1px solid #ddd;font-size:14px}
+    button{background:#111;color:#fff;border:none;cursor:pointer}
+    button:hover{opacity:.9}
+    #results{width:92%;margin:22px auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+    .card{border:1px solid #eee;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.04);background:#fafafa;position:relative}
+    .thumb{width:100%;height:160px;object-fit:cover;background:#f1f1f1;display:block}
+    .meta{padding:10px 12px}
+    .meta a{display:block;text-decoration:none;color:#0b57d0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .title{font-size:13px;color:#333;margin-bottom:6px;height:2.5em;overflow:hidden}
+    .download-btn{position:absolute;top:8px;right:8px;background:#bbb;color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:14px;opacity:.9}
+    .download-btn:hover{opacity:1;background:#999}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <input id="q" type="text" placeholder="Try: ARM Cortex-M3 block diagram"/>
+      <select id="count">
+        <option value="6" selected>6</option>
+        <option value="12">12</option>
+        <option value="24">24</option>
+      </select>
+      <button onclick="performSearch()">Search</button>
+    </div>
+  </header>
+  <div id="results"></div>
+
+  <script>
+    async function performSearch(){
+      const q = document.getElementById('q').value.trim();
+      if(!q) return;
+      // Use backend defaults: style=diagram, vlsi_bias=true
+      const results = document.getElementById('results');
+      results.innerHTML = "<p>Searching…</p>";
+      try{
+        const count = document.getElementById('count').value;
+        const res = await fetch(`/search?q=${encodeURIComponent(q)}&count=${encodeURIComponent(count)}`);
+        const data = await res.json();
+        results.innerHTML = "";
+        (data.images || []).forEach(it => {
+          if(typeof it === "string"){ it = { image: it, thumb: it, title: q, source: "" }; }
+          const card = document.createElement('div');
+          card.className = 'card';
+          const a = document.createElement('a');
+          a.href = it.image; a.target = "_blank"; a.rel = "noopener";
+          const img = document.createElement('img');
+          img.src = it.thumb || it.image; img.alt = it.title || q; img.className = 'thumb'; img.loading = 'lazy';
+          a.appendChild(img);
+          // download button (top-right)
+          const dl = document.createElement('a');
+          dl.href = `/download?url=${encodeURIComponent(it.image)}`; dl.className = 'download-btn'; dl.title = 'Download image'; dl.rel = 'noreferrer';
+          dl.textContent = '⬇';
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          const title = document.createElement('div');
+          title.className = 'title';
+          title.textContent = it.title || '';
+          const link = document.createElement('a');
+          link.href = it.source || it.image; link.target = "_blank"; link.textContent = it.source || it.image;
+          meta.appendChild(title);
+          meta.appendChild(link);
+          card.appendChild(a);
+          card.appendChild(dl);
+          card.appendChild(meta);
+          results.appendChild(card);
+        });
+        if(!results.children.length){
+          results.innerHTML = "<p>No images found. Try adding keywords like 'block diagram', 'architecture', or enable VLSI bias.</p>";
+        }
+      }catch(err){
+        results.innerHTML = `<p>Error: ${err.message}</p>`;
+      }
+    }
+    document.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') performSearch(); });
+  </script>
+</body>
+</html>
